@@ -53,7 +53,7 @@ function SuccessState({
   const handleDownload = () => {
     const a = document.createElement('a');
     a.href = videoUrl;
-    a.download = `rasm-${event.name.toLowerCase()}-invitation.mp4`;
+    a.download = `cardbharat-${event.name.toLowerCase()}-invitation.mp4`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -95,7 +95,7 @@ function SuccessState({
           <div className="flex items-center gap-2">
             <span className="h-2 w-2 rounded-full bg-ink-900/60" />
             <span className="font-sans text-[10px] uppercase tracking-[0.3em] text-ink-900">
-              Rasm · {event.name}
+              CardBharat · {event.name}
             </span>
           </div>
           <span className="font-sans text-[10px] uppercase tracking-[0.3em] text-ink-900/80">

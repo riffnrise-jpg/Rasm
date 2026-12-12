@@ -83,6 +83,28 @@ export default function Motif({ motif, className = 'w-12 h-12', color = 'current
           <path d="M24 33v9M20 40c2 1 6 1 8 0" />
         </svg>
       );
+    case 'cake':
+      return (
+        <svg {...common}>
+          {/* Flame */}
+          <path d="M24 7c-2 3-1 5 0 6 1-1 2-3 0-6z" fill={color} strokeWidth={0.8} />
+          {/* Candle */}
+          <line x1="24" y1="13" x2="24" y2="19" />
+          {/* Top tier */}
+          <rect x="18" y="19" width="12" height="7" rx="1.5" />
+          <path d="M18 22.5c2 1 4 1 6 0s4-1 6 0" />
+          {/* Bottom tier */}
+          <rect x="13" y="26" width="22" height="11" rx="2" />
+          <path d="M13 31c3.5 1.5 7.5 1.5 11 0s7.5-1.5 11 0" />
+          {/* Base plate */}
+          <line x1="10" y1="37" x2="38" y2="37" />
+          {/* Floating celebratory sparkles */}
+          <circle cx="10" cy="14" r="1.2" fill={color} />
+          <circle cx="38" cy="15" r="1.2" fill={color} />
+          <path d="M38 12v6M35 15h6" strokeWidth={0.9} />
+          <path d="M10 11v6M7 14h6" strokeWidth={0.9} />
+        </svg>
+      );
     default:
       return null;
   }

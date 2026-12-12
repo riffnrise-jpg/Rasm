@@ -1,5 +1,16 @@
 export type Easing = 'easeOutCubic' | 'easeInOutCubic' | 'linear';
-export type AnimationKind = 'letterStagger' | 'fadeUp' | 'fade' | 'scaleIn' | 'drawOn' | 'sway' | 'pulse' | 'none';
+export type AnimationKind =
+  | 'cinematicReveal'
+  | 'calligraphyWave'
+  | 'goldShimmer'
+  | 'letterStagger'
+  | 'fadeUp'
+  | 'fade'
+  | 'scaleIn'
+  | 'drawOn'
+  | 'sway'
+  | 'pulse'
+  | 'none';
 
 export interface Animation {
   kind: AnimationKind;
@@ -11,12 +22,14 @@ export interface Animation {
   seed?: number;
   blur?: number;
   rise?: number;
+  tracking?: number;
+  shimmer?: boolean;
 }
 
 export interface TemplateField {
   key: string;
   label: string;
-  type: 'text' | 'date' | 'toggle' | 'select';
+  type: 'text' | 'date' | 'toggle' | 'select' | 'image';
   default: string | boolean;
   maxLength?: number;
   optional?: boolean;
@@ -39,11 +52,18 @@ export interface TextLayer {
   align: CanvasTextAlign;
   x: number;
   y: number;
+  rotation?: number;
   maxWidthRatio?: number;
   lineHeight?: number;
   letterSpacing?: number;
   fill: string | { from: string; to: string };
-  shadow?: { color: string; blur: number };
+  shadow?: { color: string; blur: number; offsetX?: number; offsetY?: number };
+  outline?: { color: string; width?: number };
+  glow?: { color: string; blur: number };
+  shimmer?: boolean;
+  sparkle?: boolean;
+  sandy?: boolean;
+  silk?: boolean;
   animation?: Animation;
 }
 
@@ -66,6 +86,13 @@ export interface ImageLayer {
   x: number;
   y: number;
   widthRatio: number;
+  heightRatio?: number;
+  shape?: 'circle' | 'square' | 'rect';
+  borderRadius?: number;
+  border?: { color: string; width?: number };
+  shadow?: { color: string; blur: number; offsetX?: number; offsetY?: number };
+  shimmer?: boolean;
+  sparkle?: boolean;
   animation?: Animation;
 }
 
@@ -75,6 +102,7 @@ export interface Template {
   slug: string;
   name: string;
   category: string;
+  hasPhoto?: boolean;
   price: number;
   originalPrice: number;
   videoSrc: string;

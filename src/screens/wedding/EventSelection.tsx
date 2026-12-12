@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion';
 import { ArrowLeft } from 'lucide-react';
-import { EVENT_LIST, type EventConfig, type EventKey } from '@/data/events';
+import { WEDDING_EVENT_LIST, type EventConfig, type EventKey } from '@/data/events';
 import Motif from '@/components/Motif';
 import OrnateDivider from '@/components/OrnateDivider';
 
@@ -11,7 +11,7 @@ interface EventSelectionProps {
 
 export default function EventSelection({ onSelect, onBack }: EventSelectionProps) {
   return (
-    <section className="relative mx-auto min-h-[100svh] max-w-6xl px-6 py-16 sm:py-24">
+    <section className="relative mx-auto min-h-[100svh] max-w-6xl px-6 pb-16 pt-28 sm:pb-24 sm:pt-32">
       <motion.button
         initial={{ opacity: 0, x: -10 }}
         animate={{ opacity: 1, x: 0 }}
@@ -20,7 +20,7 @@ export default function EventSelection({ onSelect, onBack }: EventSelectionProps
         className="mb-10 inline-flex items-center gap-2 font-sans text-sm text-ivory-300/60 transition-colors hover:text-gold-200"
       >
         <ArrowLeft className="h-4 w-4" />
-        Back
+        Back to Home
       </motion.button>
 
       <motion.div
@@ -30,10 +30,10 @@ export default function EventSelection({ onSelect, onBack }: EventSelectionProps
         className="text-center"
       >
         <p className="font-sans text-xs uppercase tracking-[0.4em] text-gold-300/70">
-          Choose your ceremony
+          Wedding Cards · Choose your ceremony
         </p>
         <h2 className="mt-4 font-display text-4xl text-ivory-50 sm:text-5xl">
-          Which moment shall we film?
+          Which ceremony shall we craft?
         </h2>
         <OrnateDivider className="mt-6" />
         <p className="mx-auto mt-6 max-w-lg font-serif text-lg text-ivory-300/70">
@@ -43,7 +43,7 @@ export default function EventSelection({ onSelect, onBack }: EventSelectionProps
       </motion.div>
 
       <div className="mt-16 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        {EVENT_LIST.map((event, i) => (
+        {WEDDING_EVENT_LIST.map((event, i) => (
           <EventCard key={event.key} event={event} index={i} onSelect={() => onSelect(event.key)} />
         ))}
       </div>

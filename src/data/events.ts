@@ -1,6 +1,13 @@
-export type EventKey = 'haldi' | 'sangeet' | 'mehandi' | 'baraat' | 'reception';
+export type EventKey = 'haldi' | 'sangeet' | 'mehandi' | 'baraat' | 'reception' | 'birthday';
 
-export type Screen = 'landing' | 'events' | 'details' | 'templates' | 'editor';
+export type Screen =
+  | 'landing'
+  | 'events'
+  | 'details'
+  | 'templates'
+  | 'birthday-details'
+  | 'birthday'
+  | 'editor';
 
 export interface InvitationDetails {
   brideName: string;
@@ -8,14 +15,18 @@ export interface InvitationDetails {
   venue: string;
   address: string;
   eventDateTime: string;
+  personName?: string;
+  photo?: string;
 }
+
+export const DEFAULT_FACE_PHOTO = '/placeholders/default-face.jpg';
 
 export interface EventConfig {
   key: EventKey;
   name: string;
   tagline: string;
   description: string;
-  accent: string; // tailwind color token base, e.g. 'haldi'
+  accent: string; // tailwind color token base
   hex: string;
   hexLight: string;
   hexDeep: string;
@@ -24,7 +35,7 @@ export interface EventConfig {
   prompt: (d: InvitationDetails) => string;
 }
 
-export type MotifKey = 'marigold' | 'music' | 'henna' | 'dhol' | 'floral';
+export type MotifKey = 'marigold' | 'music' | 'henna' | 'dhol' | 'floral' | 'cake';
 
 export const EVENTS: Record<EventKey, EventConfig> = {
   haldi: {
@@ -132,12 +143,38 @@ export const EVENTS: Record<EventKey, EventConfig> = {
     prompt: (d) =>
       `Create an elegant, glamorous cinematic wedding invitation video for a traditional Indian wedding Reception. The scene shows a luxurious evening banquet venue with elegant floral centerpieces, warm string and chandelier lighting, and a beautifully dressed bride and groom sharing an elegant first-look or entrance moment on a decorated stage, with stylized guests applauding warmly. Use a refined palette of gold, black, ivory, and deep jewel accents. Elegant gold or white-script text overlays should display, in order: "${d.brideName} & ${d.groomName}", then "Reception", then the venue "${d.venue}", the address "${d.address}", and the date and time "${d.eventDateTime}". Text must be in clean, correctly spelled English only, matching exactly what is provided, with no invented names, no extra text, no foreign scripts, no watermarks, and no random background signage. The mood is refined, romantic, luxurious, and cinematic, like a high-end wedding film's closing scene. Smooth elegant camera movement, warm cinematic lighting, no jarring cuts. Absolutely no spelling errors in any on-screen text.`,
   },
+  birthday: {
+    key: 'birthday',
+    name: 'Birthday',
+    tagline: 'A royal milestone of joy',
+    description:
+      'A golden scroll unrolls with shimmering sparkles, celebrating your special one in royal cinematic grandeur.',
+    accent: 'birthday',
+    hex: '#f59e0b',
+    hexLight: '#fde68a',
+    hexDeep: '#b45309',
+    motif: 'cake',
+    loadingMessages: [
+      'Unfurling the royal golden scroll…',
+      'Lighting the celebration sparkles…',
+      'Inscribing the name in 24K gold calligraphy…',
+      'Sprinkling the golden confetti…',
+      'Adding the final cinematic touches…',
+    ],
+    prompt: (d) =>
+      `Create a royal, joyous cinematic birthday celebration video. An ornate royal scroll unfurls with shimmering golden sparkles and ribbons. Elegant 24K gold calligraphy reveals the birthday star's name: "${d.personName || d.groomName || d.brideName}".`,
+  },
 };
 
-export const EVENT_LIST: EventConfig[] = [
+export const WEDDING_EVENT_LIST: EventConfig[] = [
   EVENTS.haldi,
   EVENTS.sangeet,
   EVENTS.mehandi,
   EVENTS.baraat,
   EVENTS.reception,
+];
+
+export const EVENT_LIST: EventConfig[] = [
+  ...WEDDING_EVENT_LIST,
+  EVENTS.birthday,
 ];

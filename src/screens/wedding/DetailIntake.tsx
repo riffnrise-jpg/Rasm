@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Check, CalendarDays, MapPin, Heart } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, CalendarDays, MapPin, Heart, Sparkles } from 'lucide-react';
 import { type EventConfig, type InvitationDetails } from '@/data/events';
 import Motif from '@/components/Motif';
 import OrnateDivider from '@/components/OrnateDivider';
@@ -13,7 +13,14 @@ interface DetailIntakeProps {
 
 type FieldKey = keyof InvitationDetails;
 
-const FIELDS: { key: FieldKey; label: string; prompt: string; placeholder: string; type: 'text' | 'textarea' | 'datetime-local'; icon: typeof Heart }[] = [
+const WEDDING_FIELDS: {
+  key: FieldKey;
+  label: string;
+  prompt: string;
+  placeholder: string;
+  type: 'text' | 'textarea' | 'datetime-local';
+  icon: typeof Heart;
+}[] = [
   { key: 'brideName', label: "Bride's name", prompt: 'Who is the bride whose story we begin with?', placeholder: 'e.g. Ananya', type: 'text', icon: Heart },
   { key: 'groomName', label: "Groom's name", prompt: 'And the groom who walks beside her?', placeholder: 'e.g. Vihaan', type: 'text', icon: Heart },
   { key: 'venue', label: 'Venue name', prompt: 'Where will the celebration unfold?', placeholder: 'e.g. The Leela Palace, Udaipur', type: 'text', icon: MapPin },
@@ -21,25 +28,45 @@ const FIELDS: { key: FieldKey; label: string; prompt: string; placeholder: strin
   { key: 'eventDateTime', label: 'Date & time', prompt: 'The exact moment it all begins.', placeholder: '', type: 'datetime-local', icon: CalendarDays },
 ];
 
-const TOTAL = FIELDS.length;
+const BIRTHDAY_FIELDS: {
+  key: FieldKey;
+  label: string;
+  prompt: string;
+  placeholder: string;
+  type: 'text' | 'textarea' | 'datetime-local';
+  icon: typeof Heart;
+}[] = [
+  {
+    key: 'personName',
+    label: "Birthday Star's Name",
+    prompt: 'Who is celebrating their birthday?',
+    placeholder: 'e.g. Aarav',
+    type: 'text',
+    icon: Sparkles as unknown as typeof Heart,
+  },
+];
 
 export default function DetailIntake({ event, onSubmit, onBack }: DetailIntakeProps) {
-  const [step, setStep] = useState(0); // 0..FIELDS-1 ; TOTAL = review
+  const fields = event.key === 'birthday' ? BIRTHDAY_FIELDS : WEDDING_FIELDS;
+  const TOTAL = fields.length;
+
+  const [step, setStep] = useState(0); // 0..TOTAL-1 ; TOTAL = review
   const [details, setDetails] = useState<InvitationDetails>({
     brideName: '',
     groomName: '',
     venue: '',
     address: '',
     eventDateTime: '',
+    personName: '',
   });
   const [error, setError] = useState('');
   const [touched, setTouched] = useState(false);
 
   const isReview = step >= TOTAL;
-  const current = FIELDS[step];
+  const current = fields[step];
 
-  const validate = (key: FieldKey, value: string): string => {
-    if (!value.trim()) return 'This field is part of the story — please fill it in.';
+  const validate = (key: FieldKey, value: string | undefined): string => {
+    if (!value || !value.trim()) return 'This field is part of the story — please fill it in.';
     if (key === 'eventDateTime') {
       const d = new Date(value);
       if (isNaN(d.getTime())) return 'Please choose a valid date and time.';
@@ -51,7 +78,8 @@ export default function DetailIntake({ event, onSubmit, onBack }: DetailIntakePr
   const handleNext = () => {
     if (!current) return;
     setTouched(true);
-    const err = validate(current.key, details[current.key]);
+    const val = details[current.key] ?? '';
+    const err = validate(current.key, val);
     if (err) {
       setError(err);
       return;
@@ -72,14 +100,21 @@ export default function DetailIntake({ event, onSubmit, onBack }: DetailIntakePr
   };
 
   const handleChange = (val: string) => {
-    setDetails((d) => ({ ...d, [current.key]: val }));
+    setDetails((d) => {
+      const updated = { ...d, [current.key]: val };
+      if (event.key === 'birthday' && current.key === 'personName') {
+        updated.groomName = val;
+        updated.brideName = val;
+      }
+      return updated;
+    });
     if (touched) {
       setError(validate(current.key, val));
     }
   };
 
   return (
-    <section className="relative mx-auto flex min-h-[100svh] max-w-2xl flex-col px-6 py-16 sm:py-20">
+    <section className="relative mx-auto flex min-h-[100svh] max-w-2xl flex-col px-6 pb-16 pt-28 sm:pb-20 sm:pt-32">
       <motion.button
         initial={{ opacity: 0, x: -10 }}
         animate={{ opacity: 1, x: 0 }}
@@ -88,7 +123,7 @@ export default function DetailIntake({ event, onSubmit, onBack }: DetailIntakePr
         className="mb-10 inline-flex items-center gap-2 font-sans text-sm text-ivory-300/60 transition-colors hover:text-gold-200"
       >
         <ArrowLeft className="h-4 w-4" />
-        {step === 0 ? 'Change ceremony' : 'Back'}
+        {step === 0 ? 'Change event' : 'Back'}
       </motion.button>
 
       {/* Event badge */}
@@ -133,7 +168,7 @@ export default function DetailIntake({ event, onSubmit, onBack }: DetailIntakePr
                   <textarea
                     autoFocus
                     rows={3}
-                    value={details[current.key]}
+                    value={details[current.key] ?? ''}
                     onChange={(e) => handleChange(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' && !e.shiftKey) {
@@ -148,7 +183,7 @@ export default function DetailIntake({ event, onSubmit, onBack }: DetailIntakePr
                   <input
                     autoFocus
                     type={current.type}
-                    value={details[current.key]}
+                    value={details[current.key] ?? ''}
                     onChange={(e) => handleChange(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') handleNext();
@@ -254,6 +289,8 @@ function ReviewCard({
   details: InvitationDetails;
   onGenerate: () => void;
 }) {
+  const isBirthday = event.key === 'birthday';
+
   const formatDateTime = (dt: string) => {
     try {
       const d = new Date(dt);
@@ -271,11 +308,17 @@ function ReviewCard({
     }
   };
 
-  const rows: { label: string; value: string; delay: number }[] = [
-    { label: 'Venue', value: details.venue, delay: 0.2 },
-    { label: 'Address', value: details.address, delay: 0.3 },
-    { label: 'Date & Time', value: formatDateTime(details.eventDateTime), delay: 0.4 },
-  ];
+  const rows: { label: string; value: string; delay: number }[] = isBirthday
+    ? []
+    : [
+        { label: 'Venue', value: details.venue, delay: 0.2 },
+        { label: 'Address', value: details.address, delay: 0.3 },
+        { label: 'Date & Time', value: formatDateTime(details.eventDateTime), delay: 0.4 },
+      ];
+
+  const displayName = isBirthday
+    ? details.personName || 'Celebrant'
+    : `${details.brideName} & ${details.groomName}`;
 
   return (
     <motion.div
@@ -291,13 +334,15 @@ function ReviewCard({
         transition={{ delay: 0.1 }}
         className="mb-2 text-center font-display text-3xl text-ivory-50 sm:text-4xl"
       >
-        Your invitation, previewed
+        Your {isBirthday ? 'birthday film' : 'invitation'}, previewed
       </motion.h2>
       <p className="mb-8 text-center font-serif text-ivory-300/70">
-        Everything in its place. Ready to become a film.
+        {isBirthday
+          ? 'The royal golden scroll awaits to reveal the celebration.'
+          : 'Everything in its place. Ready to become a film.'}
       </p>
 
-      {/* Invitation card */}
+      {/* Preview Card */}
       <motion.div
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
@@ -325,7 +370,7 @@ function ReviewCard({
           className="font-sans text-xs uppercase tracking-[0.4em]"
           style={{ color: event.hexLight }}
         >
-          {event.name} Ceremony
+          {event.name} {isBirthday ? 'Celebration' : 'Ceremony'}
         </motion.p>
 
         <OrnateDivider className="my-6" color={event.hex} />
@@ -336,32 +381,40 @@ function ReviewCard({
           transition={{ delay: 0.25, duration: 0.6 }}
           className="font-display text-4xl text-ivory-50 sm:text-5xl"
         >
-          {details.brideName}
-          <span className="mx-3 font-serif text-2xl italic text-gold-300">&</span>
-          {details.groomName}
+          {isBirthday ? (
+            <span className="font-serif italic text-gold-300">{displayName}</span>
+          ) : (
+            <>
+              {details.brideName}
+              <span className="mx-3 font-serif text-2xl italic text-gold-300">&</span>
+              {details.groomName}
+            </>
+          )}
         </motion.h3>
 
-        <div className="mt-6 space-y-3">
-          {rows.map((r) => (
-            <motion.div
-              key={r.label}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: r.delay, duration: 0.5 }}
-            >
-              <p className="font-sans text-[10px] uppercase tracking-[0.3em] text-ivory-300/50">
-                {r.label}
-              </p>
-              <p className="font-serif text-base text-ivory-100">{r.value}</p>
-            </motion.div>
-          ))}
-        </div>
+        {rows.length > 0 && (
+          <div className="mt-6 space-y-3">
+            {rows.map((r) => (
+              <motion.div
+                key={r.label}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: r.delay, duration: 0.5 }}
+              >
+                <p className="font-sans text-[10px] uppercase tracking-[0.3em] text-ivory-300/50">
+                  {r.label}
+                </p>
+                <p className="font-serif text-base text-ivory-100">{r.value}</p>
+              </motion.div>
+            ))}
+          </div>
+        )}
       </motion.div>
 
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.6 }}
+        transition={{ delay: 0.5 }}
         className="mt-10"
       >
         <button

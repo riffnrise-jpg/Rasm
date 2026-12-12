@@ -1,4 +1,4 @@
-import { drawFrame, loadTemplateFonts } from './drawFrame';
+import { drawFrame, loadTemplateFonts, preloadImage } from './drawFrame';
 import type { Template, TemplateData } from '@/templates/types';
 
 export interface ExportOptions {
@@ -12,7 +12,16 @@ export async function exportVideo(
   themeId: string,
   options: ExportOptions = {}
 ) {
-  await loadTemplateFonts(template);
+  const photoToLoad =
+    typeof data.photo === 'string' && data.photo
+      ? data.photo
+      : template.hasPhoto
+      ? '/placeholders/default-face.jpg'
+      : '';
+  await Promise.all([
+    loadTemplateFonts(template),
+    photoToLoad ? preloadImage(photoToLoad) : Promise.resolve(),
+  ]);
   const theme = template.themes.find((item) => item.id === themeId) ?? template.themes[0];
 
   const source = document.createElement('video');
@@ -20,13 +29,15 @@ export async function exportVideo(
   source.muted = true;
   source.playsInline = true;
   source.preload = 'auto';
-  // Keep element in the DOM and active so browser hardware decoders process video frames reliably
+  // Keep element in the DOM at native/template dimensions so browser hardware decoders process video frames at full fidelity
+  source.width = template.width;
+  source.height = template.height;
   source.style.position = 'fixed';
   source.style.left = '0';
   source.style.top = '0';
-  source.style.width = '160px';
-  source.style.height = '90px';
-  source.style.opacity = '0.01';
+  source.style.width = `${template.width}px`;
+  source.style.height = `${template.height}px`;
+  source.style.opacity = '0.001';
   source.style.pointerEvents = 'none';
   source.style.zIndex = '-9999';
   document.body.appendChild(source);
@@ -77,15 +88,33 @@ async function exportRealtimeWebm(
   const canvas = document.createElement('canvas');
   canvas.width = template.width;
   canvas.height = template.height;
-  const ctx = canvas.getContext('2d')!;
+  const ctx = canvas.getContext('2d', { alpha: false })!;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
 
-  const stream = canvas.captureStream(template.fps);
+  const stream = canvas.captureStream(template.fps || 30);
   const mimeType =
     ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(
       (candidate) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(candidate)
     ) ?? 'video/webm';
 
-  const recorder = new MediaRecorder(stream, { mimeType });
+  let recorder: MediaRecorder;
+  try {
+    recorder = new MediaRecorder(stream, {
+      mimeType,
+      videoBitsPerSecond: 18_000_000, // 18 Mbps broadcast bitrate for crystal-clear 1080p Full HD fidelity
+    });
+  } catch {
+    try {
+      recorder = new MediaRecorder(stream, {
+        mimeType,
+        bitsPerSecond: 18_000_000,
+      });
+    } catch {
+      recorder = new MediaRecorder(stream, { mimeType });
+    }
+  }
+
   const chunks: BlobPart[] = [];
   recorder.ondataavailable = (event) => {
     if (event.data.size > 0) chunks.push(event.data);
@@ -107,6 +136,8 @@ async function exportRealtimeWebm(
   }
 
   // Draw initial opening frame before starting recorder so recorder never captures a blank canvas
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   drawBackground(ctx, source);
   drawFrame(ctx, template, data, theme, 0, { clear: false });
@@ -127,8 +158,13 @@ async function exportRealtimeWebm(
         return;
       }
 
-      const time = Math.min(source.currentTime, duration);
+      const elapsed = (performance.now() - startedAt) / 1000;
+      const mediaTime = Number.isFinite(source.currentTime) && source.currentTime > 0 ? source.currentTime : elapsed;
+      // Strictly smooth monotonic time tracking to prevent micro-stutter
+      const time = Math.min(Math.max(mediaTime, elapsed * 0.96), duration);
 
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       drawBackground(ctx, source);
       drawFrame(ctx, template, data, theme, time, { clear: false });
@@ -156,7 +192,10 @@ function drawBackground(ctx: CanvasRenderingContext2D, video: HTMLVideoElement) 
   const cw = ctx.canvas.width;
   const ch = ctx.canvas.height;
 
-  if (video.videoWidth > 0 && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+
+  if (video.videoWidth > 0 && (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA || video.currentTime > 0)) {
     const vw = video.videoWidth;
     const vh = video.videoHeight;
     const canvasRatio = cw / ch;
