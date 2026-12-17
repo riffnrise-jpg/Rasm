@@ -372,9 +372,14 @@ export default function TemplateMarketplace({
                       : ''}
                   </p>
                   <h3 className="mt-1 font-display text-2xl text-ivory-50">{template.name}</h3>
-                  <p className="mt-1 font-serif text-ivory-300/60">
-                    ₹{template.price}{' '}
-                    <span className="ml-2 text-sm line-through">₹{template.originalPrice}</span>
+                  <p className="mt-1 flex items-center gap-2 font-serif text-ivory-300/75">
+                    <span className="font-sans text-xs font-semibold uppercase tracking-[0.16em] text-gold-200">
+                      Free
+                    </span>
+                    <span className="text-sm text-ivory-300/45 line-through">₹{template.price}</span>
+                    <span className="rounded-full border border-gold-400/30 bg-gold-400/10 px-2 py-0.5 font-sans text-[9px] uppercase tracking-[0.18em] text-gold-200">
+                      Limited time
+                    </span>
                   </p>
                 </div>
                 <button onClick={() => onSelect(template.slug)} className="btn-gold !px-5 !py-3">

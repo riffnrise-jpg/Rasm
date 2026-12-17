@@ -296,8 +296,12 @@ export default function TemplateEditor({ slug, details, onBack, onEditAnother }:
               onClick={() => setModal(true)}
               className="btn-gold w-full"
             >
-              Pay & Download · ₹{template.price}
+              Download for Free · Limited Time
+              <span className="ml-1.5 text-xs opacity-75 line-through">₹{template.price}</span>
             </button>
+            <p className="mt-2.5 text-center font-sans text-[11px] uppercase tracking-[0.2em] text-gold-300/80">
+              Limited-time offer · Full HD 1080×1920 MP4 · ₹0 No Watermark
+            </p>
             {template.reel &&
               Array.isArray(data.photos) &&
               data.photos.length > 0 &&
