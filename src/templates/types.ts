@@ -1,3 +1,5 @@
+import type { ReelOverlayEffect, ReelStylePresetId, ReelTransitionId } from '@/engine/effects/types';
+
 export type Easing = 'easeOutCubic' | 'easeInOutCubic' | 'linear';
 export type AnimationKind =
   | 'cinematicReveal'
@@ -29,8 +31,8 @@ export interface Animation {
 export interface TemplateField {
   key: string;
   label: string;
-  type: 'text' | 'date' | 'toggle' | 'select' | 'image';
-  default: string | boolean;
+  type: 'text' | 'date' | 'toggle' | 'select' | 'image' | 'photos';
+  default: string | boolean | string[];
   maxLength?: number;
   optional?: boolean;
   options?: { label: string; value: string }[];
@@ -98,11 +100,26 @@ export interface ImageLayer {
 
 export type Layer = TextLayer | OrnamentLayer | ImageLayer;
 
+export interface BeatReelConfig {
+  introDuration: number;
+  totalDuration: number;
+  audioSrc: string;
+  beats: number[];
+  halfBeatInterval?: number;
+  minPhotos?: number;
+  maxPhotos?: number;
+  defaultPhotos: string[];
+  defaultStyle?: ReelStylePresetId;
+  transitions?: ReelTransitionId[];
+  overlays?: ReelOverlayEffect[];
+}
+
 export interface Template {
   slug: string;
   name: string;
   category: string;
   hasPhoto?: boolean;
+  reel?: BeatReelConfig;
   price: number;
   originalPrice: number;
   videoSrc: string;
@@ -119,4 +136,4 @@ export interface Template {
   music?: string;
 }
 
-export type TemplateData = Record<string, string | boolean | undefined>;
+export type TemplateData = Record<string, string | boolean | string[] | undefined>;

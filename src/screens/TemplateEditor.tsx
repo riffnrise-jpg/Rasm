@@ -6,6 +6,7 @@ import { TEMPLATE_MAP } from '@/templates';
 import TemplatePlayer from '@/components/TemplatePlayer';
 import PaymentGate from '@/components/PaymentGate';
 import FaceCropper from '@/components/FaceCropper';
+import MultiPhotoUploader from '@/components/MultiPhotoUploader';
 import { exportVideo } from '@/engine/exportVideo';
 
 interface Props {
@@ -27,6 +28,7 @@ export default function TemplateEditor({ slug, details, onBack, onEditAnother }:
           : template.hasPhoto
           ? { photo: DEFAULT_FACE_PHOTO }
           : {}),
+        ...(details.photos && details.photos.length > 0 ? { photos: details.photos } : {}),
       }
     : {
         groom: details.groomName,
@@ -61,10 +63,12 @@ export default function TemplateEditor({ slug, details, onBack, onEditAnother }:
   const [error, setError] = useState('');
 
   useEffect(() => {
-    localStorage.setItem(`cardbharat:${slug}`, JSON.stringify(data));
+    const { photos: _omitPhotos, ...persistable } = data;
+    void _omitPhotos;
+    localStorage.setItem(`cardbharat:${slug}`, JSON.stringify(persistable));
   }, [data, slug]);
 
-  const set = (key: string, value: string | boolean) => {
+  const set = (key: string, value: string | boolean | string[]) => {
     setData((current) => ({ ...current, [key]: value }));
     setTime(template.posterTime);
   };
@@ -184,7 +188,7 @@ export default function TemplateEditor({ slug, details, onBack, onEditAnother }:
           <h1 className="mt-3 font-display text-4xl text-ivory-50">{template.name}</h1>
           <div className="mt-8 space-y-6">
             {template.fields.map((field) => (
-              <label key={field.key} className="block">
+              <div key={field.key} className="block">
                 <span className="mb-2 block font-sans text-xs uppercase tracking-[.2em] text-ivory-300/60">
                   {field.label}
                 </span>
@@ -198,6 +202,14 @@ export default function TemplateEditor({ slug, details, onBack, onEditAnother }:
                     />{' '}
                     Include this line
                   </span>
+                ) : field.type === 'photos' ? (
+                  <MultiPhotoUploader
+                    compact
+                    value={Array.isArray(data[field.key]) ? (data[field.key] as string[]) : []}
+                    min={template.reel?.minPhotos ?? 5}
+                    max={template.reel?.maxPhotos ?? 10}
+                    onChange={(photos) => set(field.key, photos)}
+                  />
                 ) : field.type === 'image' ? (
                   <FaceCropper
                     compact
@@ -266,13 +278,17 @@ export default function TemplateEditor({ slug, details, onBack, onEditAnother }:
                     )}
                   </div>
                 )}
-              </label>
+              </div>
             ))}
           </div>
           <div className="mt-10 border-t border-ivory-100/10 pt-6">
             <button
               disabled={
-                template.category.toLowerCase() === 'birthday'
+                template.reel
+                  ? Array.isArray(data.photos) &&
+                    data.photos.length > 0 &&
+                    data.photos.length < (template.reel.minPhotos ?? 5)
+                  : template.category.toLowerCase() === 'birthday'
                   ? (template.fields.some((f) => f.key === 'name') && !data.name) ||
                     (template.fields.some((f) => f.key === 'photo' && !f.optional) && !data.photo)
                   : !data.groom || !data.bride
@@ -282,6 +298,14 @@ export default function TemplateEditor({ slug, details, onBack, onEditAnother }:
             >
               Pay & Download · ₹{template.price}
             </button>
+            {template.reel &&
+              Array.isArray(data.photos) &&
+              data.photos.length > 0 &&
+              data.photos.length < (template.reel.minPhotos ?? 5) && (
+                <p className="mt-2 text-center font-sans text-xs text-amber-200">
+                  Add at least {template.reel.minPhotos ?? 5} photos (or clear to use sample photos) before exporting.
+                </p>
+              )}
           </div>
         </div>
       </div>

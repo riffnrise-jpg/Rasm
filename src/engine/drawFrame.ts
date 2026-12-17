@@ -1,6 +1,7 @@
 import type { Layer, Template, TemplateData, Theme, Animation } from '@/templates/types';
+import { drawReelFrame } from './drawReel';
 
-const imageCache = new Map<string, HTMLImageElement>();
+export const imageCache = new Map<string, HTMLImageElement>();
 const fitTextCache = new Map<string, number>();
 let cachedSandPattern: CanvasPattern | null = null;
 let cachedSilkPattern: CanvasPattern | null = null;
@@ -963,7 +964,15 @@ export function drawFrame(
   if (opts.clear !== false) {
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   }
+  ctx.beginPath();
   ctx.save();
+
+  if (template.reel && time >= template.reel.introDuration) {
+    drawReelFrame(ctx, template, data, theme, time);
+    ctx.restore();
+    if (opts.showWatermark) drawWatermark(ctx);
+    return;
+  }
 
   // Subtle majestic camera drift
   if (template.camera && time >= template.camera.start) {
@@ -1179,6 +1188,7 @@ export function drawWatermark(ctx: CanvasRenderingContext2D) {
   ctx.save();
   ctx.globalAlpha = 0.88;
   ctx.fillStyle = '#14090acc';
+  ctx.beginPath();
   ctx.roundRect(32, 32, 360, 48, 24);
   ctx.fill();
   ctx.fillStyle = '#fdfaf4';

@@ -17,9 +17,18 @@ export interface InvitationDetails {
   eventDateTime: string;
   personName?: string;
   photo?: string;
+  photos?: string[];
 }
 
 export const DEFAULT_FACE_PHOTO = '/placeholders/default-face.jpg';
+
+export const DEFAULT_REEL_PHOTOS = [
+  '/placeholders/reel-1.jpg',
+  '/placeholders/reel-2.jpg',
+  '/placeholders/reel-3.jpg',
+  '/placeholders/reel-4.jpg',
+  '/placeholders/default-face.jpg',
+];
 
 export interface EventConfig {
   key: EventKey;

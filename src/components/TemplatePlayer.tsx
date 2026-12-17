@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pause, Play, RotateCcw } from 'lucide-react';
+import { Pause, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react';
 import { drawFrame, loadTemplateFonts, preloadImage } from '@/engine/drawFrame';
+import { resolveReelSchedule } from '@/engine/drawReel';
 import type { Template, TemplateData } from '@/templates/types';
 
 interface Props {
@@ -20,18 +21,23 @@ export default function TemplatePlayer({
   previewOnHover = false,
   onTimeUpdate,
 }: Props) {
+  const reel = template.reel;
+  const reelSchedule = reel ? resolveReelSchedule(reel, data) : null;
   const videoRef = useRef<HTMLVideoElement>(null);
+  const audioRef = useRef<HTMLAudioElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const frameRef = useRef<number>();
-  const initialDuration = template.duration ?? 10;
+  const initialDuration = reelSchedule ? reelSchedule.totalDuration : (template.duration ?? 10);
   const posterTarget = Math.min(template.posterTime, Math.max(0, initialDuration - 0.1));
   const currentTimeRef = useRef(previewOnHover ? posterTarget : 0);
+  const reelStartPerfRef = useRef(performance.now());
   const onTimeUpdateRef = useRef(onTimeUpdate);
   const lastUiUpdateRef = useRef(0);
   const drawRef = useRef<(time: number, forceUi?: boolean) => void>(() => {});
 
   const [playing, setPlaying] = useState(!previewOnHover);
   const [pinnedPlay, setPinnedPlay] = useState(false);
+  const [muted, setMuted] = useState(false);
   const [ready, setReady] = useState(false);
   const [hasVideo, setHasVideo] = useState(true);
   const [duration, setDuration] = useState(initialDuration);
@@ -40,6 +46,17 @@ export default function TemplatePlayer({
   playingRef.current = playing;
 
   const theme = template.themes.find((item) => item.id === themeId) ?? template.themes[0];
+  const reelDuration = reelSchedule?.totalDuration;
+
+  useEffect(() => {
+    if (reelDuration !== undefined) {
+      setDuration(reelDuration);
+      if (currentTimeRef.current >= reelDuration) {
+        currentTimeRef.current = 0;
+        setCurrentTime(0);
+      }
+    }
+  }, [reelDuration]);
 
   useEffect(() => {
     onTimeUpdateRef.current = onTimeUpdate;
@@ -52,9 +69,16 @@ export default function TemplatePlayer({
         : template.hasPhoto
         ? '/placeholders/default-face.jpg'
         : '';
-    if (src) {
+    const reelSrcs = reel
+      ? Array.isArray(data.photos) && data.photos.length > 0
+        ? data.photos
+        : reel.defaultPhotos
+      : [];
+    const allSrcs = [...(src ? [src] : []), ...reelSrcs];
+
+    if (allSrcs.length > 0) {
       let active = true;
-      void preloadImage(src).then(() => {
+      void Promise.all(allSrcs.map((item) => preloadImage(item))).then(() => {
         if (active && ready) {
           drawRef.current(currentTimeRef.current, true);
         }
@@ -63,7 +87,7 @@ export default function TemplatePlayer({
         active = false;
       };
     }
-  }, [data.photo, ready, template.hasPhoto]);
+  }, [data.photo, data.photos, ready, reel, template.hasPhoto]);
 
   useEffect(() => {
     let active = true;
@@ -78,6 +102,7 @@ export default function TemplatePlayer({
   useEffect(() => {
     const canvas = canvasRef.current;
     const video = videoRef.current;
+    const audio = audioRef.current;
     if (!canvas || !ready) return;
 
     // Preview at half resolution; exports still use the template's full 1080x1920 canvas.
@@ -96,15 +121,59 @@ export default function TemplatePlayer({
     };
     drawRef.current = draw;
 
-    // Always draw the current frame immediately (covers paused poster updates & live typing)
-    const activeTime =
-      video && hasVideo && Number.isFinite(video.currentTime) && video.readyState >= 1
-        ? video.currentTime
-        : currentTimeRef.current;
+    const activeTime = reel
+      ? currentTimeRef.current
+      : video && hasVideo && Number.isFinite(video.currentTime) && video.readyState >= 1
+      ? video.currentTime
+      : currentTimeRef.current;
     draw(activeTime, true);
 
     if (!playing) {
       return;
+    }
+
+    if (reel) {
+      const activeTotalDuration = reelDuration ?? reel.totalDuration;
+      reelStartPerfRef.current = performance.now() - currentTimeRef.current * 1000;
+      const tickReel = () => {
+        let t =
+          audio && !audio.paused && Number.isFinite(audio.currentTime)
+            ? audio.currentTime
+            : (performance.now() - reelStartPerfRef.current) / 1000;
+
+        if (t >= activeTotalDuration) {
+          t = 0;
+          reelStartPerfRef.current = performance.now();
+          if (audio) audio.currentTime = 0;
+          if (video && hasVideo) {
+            video.currentTime = 0;
+            void video.play().catch(() => undefined);
+          }
+        }
+
+        if (audio) {
+          const fadeStart = activeTotalDuration - 0.85;
+          audio.volume = t >= fadeStart ? Math.max(0, (activeTotalDuration - t) / 0.85) : 1;
+        }
+
+        if (video && hasVideo) {
+          if (t < reel.introDuration) {
+            if (video.paused) void video.play().catch(() => undefined);
+            if (Math.abs(video.currentTime - t) > 0.35) {
+              video.currentTime = t;
+            }
+          } else if (!video.paused) {
+            video.pause();
+          }
+        }
+
+        draw(t);
+        frameRef.current = requestAnimationFrame(tickReel);
+      };
+      frameRef.current = requestAnimationFrame(tickReel);
+      return () => {
+        if (frameRef.current) cancelAnimationFrame(frameRef.current);
+      };
     }
 
     const videoWithCallback = video as HTMLVideoElement & {
@@ -143,30 +212,66 @@ export default function TemplatePlayer({
         videoWithCallback.cancelVideoFrameCallback?.(videoFrameHandle);
       }
     };
-  }, [data, duration, hasVideo, playing, ready, showWatermark, template, theme]);
+  }, [data, duration, hasVideo, playing, ready, reel, reelDuration, showWatermark, template, theme]);
 
   useEffect(() => {
     const video = videoRef.current;
-    if (!video) return;
+    const audio = audioRef.current;
+
     if (playing) {
-      void video.play().catch(() => undefined);
+      if (reel) {
+        reelStartPerfRef.current = performance.now() - currentTimeRef.current * 1000;
+        if (video && hasVideo && currentTimeRef.current < reel.introDuration) {
+          void video.play().catch(() => undefined);
+        }
+        if (audio) {
+          audio.currentTime = currentTimeRef.current;
+          void audio.play().catch(() => {
+            // Browser blocked unmuted hover autoplay — mute gracefully so beat preview continues
+            audio.muted = true;
+            setMuted(true);
+            void audio.play().catch(() => undefined);
+          });
+        }
+      } else if (video) {
+        void video.play().catch(() => undefined);
+      }
     } else {
-      video.pause();
+      video?.pause();
+      audio?.pause();
     }
-  }, [playing]);
+  }, [hasVideo, playing, reel]);
 
   const seekTo = useCallback(
     (targetTime: number) => {
       const clamped = Math.max(0, Math.min(targetTime, duration));
       currentTimeRef.current = clamped;
+      reelStartPerfRef.current = performance.now() - clamped * 1000;
       setCurrentTime(clamped);
+
       const video = videoRef.current;
       if (video && hasVideo) {
-        video.currentTime = clamped;
+        const videoClamp = reel
+          ? Math.min(clamped, Math.max(0, reel.introDuration - 0.08))
+          : clamped;
+        video.currentTime = videoClamp;
+        if (reel && playingRef.current) {
+          if (clamped < reel.introDuration && video.paused) {
+            void video.play().catch(() => undefined);
+          } else if (clamped >= reel.introDuration && !video.paused) {
+            video.pause();
+          }
+        }
       }
+
+      const audio = audioRef.current;
+      if (audio && reel) {
+        audio.currentTime = clamped;
+      }
+
       drawRef.current(clamped, true);
     },
-    [duration, hasVideo]
+    [duration, hasVideo, reel]
   );
 
   const handleMouseEnter = () => {
@@ -183,6 +288,10 @@ export default function TemplatePlayer({
   };
 
   const handleOverlayPlayClick = () => {
+    if (audioRef.current) {
+      audioRef.current.muted = false;
+      setMuted(false);
+    }
     setPinnedPlay(true);
     seekTo(0);
     setPlaying(true);
@@ -193,6 +302,10 @@ export default function TemplatePlayer({
       setPinnedPlay(false);
       setPlaying(false);
     } else {
+      if (audioRef.current) {
+        audioRef.current.muted = false;
+        setMuted(false);
+      }
       const target = Math.min(template.posterTime, Math.max(0, duration - 0.1));
       if (previewOnHover && Math.abs(currentTimeRef.current - target) < 0.25) {
         seekTo(0);
@@ -202,52 +315,86 @@ export default function TemplatePlayer({
     }
   };
 
+  const toggleMute = () => {
+    const next = !muted;
+    setMuted(next);
+    if (audioRef.current) {
+      audioRef.current.muted = next;
+    }
+  };
+
   const replay = () => {
+    if (audioRef.current) {
+      audioRef.current.muted = false;
+      setMuted(false);
+    }
     setPinnedPlay(true);
     seekTo(0);
     setPlaying(true);
-    if (videoRef.current && hasVideo) {
-      void videoRef.current.play().catch(() => undefined);
-    }
   };
+
+  const showReelCanvas = !reel || currentTime >= reel.introDuration;
 
   return (
     <div className="space-y-3">
       <div
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
-        className="group relative mx-auto aspect-[9/16] w-full max-w-[390px] overflow-hidden rounded-[2rem] border border-gold-300/30 bg-[#83c8ce] shadow-glow-lg"
+        className="group relative mx-auto aspect-[9/16] w-full max-w-[390px] overflow-hidden rounded-[2rem] border border-gold-300/30 bg-[#0a0606] shadow-glow-lg"
       >
-        <div className="absolute inset-0 bg-[linear-gradient(160deg,#8ed9df_0%,#5eb7bd_45%,#1f727e_100%)]">
-          <div className="absolute inset-0 animate-pulse bg-[radial-gradient(ellipse_at_25%_20%,rgba(255,255,255,.45),transparent_35%)]" />
-        </div>
+        <div className="absolute inset-0 bg-[linear-gradient(160deg,#1e1012_0%,#14090a_50%,#0a0606_100%)]" />
+        {reel?.audioSrc && (
+          <audio ref={audioRef} src={reel.audioSrc} preload="auto" muted={muted} />
+        )}
         <video
           ref={videoRef}
           src={template.videoSrc}
           muted
           playsInline
-          loop
+          loop={!reel}
           preload="auto"
-          className={`absolute inset-0 h-full w-full object-cover ${hasVideo ? 'opacity-100' : 'opacity-0'}`}
+          className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-150 ${
+            hasVideo && (!reel || currentTime < reel.introDuration) ? 'opacity-100' : 'opacity-0'
+          }`}
           onLoadedMetadata={(event) => {
             const vid = event.currentTarget;
-            const realDuration = vid.duration || duration;
-            setDuration(realDuration);
-            if (previewOnHover && !playingRef.current) {
-              const target = Math.min(template.posterTime, Math.max(0, realDuration - 0.1));
-              vid.currentTime = target;
-              currentTimeRef.current = target;
-              setCurrentTime(target);
+            if (!reel) {
+              const realDuration = vid.duration || duration;
+              setDuration(realDuration);
+              if (previewOnHover && !playingRef.current) {
+                const target = Math.min(template.posterTime, Math.max(0, realDuration - 0.1));
+                vid.currentTime = target;
+                currentTimeRef.current = target;
+                setCurrentTime(target);
+              }
+            } else if (previewOnHover && !playingRef.current) {
+              drawRef.current(currentTimeRef.current, true);
             }
           }}
           onSeeked={(event) => {
-            if (!playingRef.current) {
+            if (!playingRef.current && !reel) {
               drawRef.current(event.currentTarget.currentTime, true);
             }
           }}
           onError={() => setHasVideo(false)}
         />
-        <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 h-full w-full" />
+        <canvas
+          ref={canvasRef}
+          className={`pointer-events-none absolute inset-0 h-full w-full ${
+            showReelCanvas ? 'opacity-100' : 'opacity-100'
+          }`}
+        />
+
+        {/* Sound status hint if browser auto-muted hover playback */}
+        {reel?.audioSrc && playing && muted && (
+          <button
+            type="button"
+            onClick={toggleMute}
+            className="absolute right-4 top-4 z-20 inline-flex items-center gap-1.5 rounded-full border border-gold-300/50 bg-ink-900/75 px-3 py-1.5 font-sans text-[10px] uppercase tracking-[0.2em] text-gold-200 backdrop-blur-md transition-colors hover:bg-ink-800"
+          >
+            <VolumeX className="h-3.5 w-3.5" /> Tap for sound
+          </button>
+        )}
 
         {/* Transparent Play indicator shown when paused so users recognize it's an interactive video */}
         {ready && !playing && (
@@ -255,7 +402,7 @@ export default function TemplatePlayer({
             type="button"
             onClick={handleOverlayPlayClick}
             aria-label={`Play preview of ${template.name}`}
-            className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-black/10 transition-colors duration-300 hover:bg-black/5 focus:outline-none"
+            className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-black/15 transition-colors duration-300 hover:bg-black/5 focus:outline-none"
           >
             <span className="flex h-16 w-16 items-center justify-center rounded-full border border-ivory-50/50 bg-ink-900/40 text-ivory-50 shadow-glow backdrop-blur-md transition-all duration-300 group-hover:scale-110 group-hover:border-gold-300/80 group-hover:bg-ink-900/60">
               <Play className="ml-0.5 h-7 w-7 fill-ivory-50/90 text-ivory-50" />
@@ -273,7 +420,7 @@ export default function TemplatePlayer({
         )}
       </div>
 
-      <div className="flex items-center gap-3 text-ivory-300/70">
+      <div className="flex items-center gap-2.5 text-ivory-300/70">
         <button
           aria-label={playing ? 'Pause preview' : 'Play preview'}
           onClick={togglePlayButton}
@@ -284,6 +431,15 @@ export default function TemplatePlayer({
         <button aria-label="Replay preview" onClick={replay} className="btn-ghost !rounded-full !p-3">
           <RotateCcw className="h-4 w-4" />
         </button>
+        {reel?.audioSrc && (
+          <button
+            aria-label={muted ? 'Unmute beat' : 'Mute beat'}
+            onClick={toggleMute}
+            className="btn-ghost !rounded-full !p-3"
+          >
+            {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+          </button>
+        )}
         <input
           aria-label="Preview timeline"
           type="range"

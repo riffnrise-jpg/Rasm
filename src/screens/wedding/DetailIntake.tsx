@@ -11,7 +11,7 @@ interface DetailIntakeProps {
   onBack: () => void;
 }
 
-type FieldKey = keyof InvitationDetails;
+type FieldKey = Exclude<keyof InvitationDetails, 'photos'>;
 
 const WEDDING_FIELDS: {
   key: FieldKey;

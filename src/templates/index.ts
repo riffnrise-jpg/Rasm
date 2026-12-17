@@ -6,6 +6,8 @@ import { goldenSandTemplate } from './birthday/birthday-4';
 import { floralExpressTemplate } from './birthday/birthday-5';
 import { silkLoomTemplate } from './birthday/birthday-6';
 import { origamiPhotoFrameTemplate } from './birthday/birthday-7';
+import { beatEditReelTemplate } from './birthday/birthday-8';
+import { neonPulseReelTemplate } from './birthday/birthday-9';
 import { mehandiRoyalBloomTemplate } from './wedding/mehandi-1';
 import { mehandiJharokhaArchTemplate } from './wedding/mehandi-2';
 import { mehandiImperialLotusTemplate } from './wedding/mehandi-3';
@@ -25,6 +27,8 @@ export const WEDDING_TEMPLATES: Template[] = [
 ];
 
 export const BIRTHDAY_TEMPLATES: Template[] = [
+  neonPulseReelTemplate,
+  beatEditReelTemplate,
   origamiPhotoFrameTemplate,
   royalBirthdayTemplate,
   enchantedButterflyTemplate,

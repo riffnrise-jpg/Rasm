@@ -109,6 +109,10 @@ export default function App() {
     setDetails((prev) => ({ ...(prev ?? EMPTY_DETAILS), personName: birthdayName, photo }));
   }, [birthdayName]);
 
+  const handleBirthdayPhotosChange = useCallback((photos: string[]) => {
+    setDetails((prev) => ({ ...(prev ?? EMPTY_DETAILS), personName: birthdayName, photos }));
+  }, [birthdayName]);
+
   const resetWedding = useCallback(() => {
     setTemplateSlug(null);
     setDetails(null);
@@ -189,6 +193,7 @@ export default function App() {
                 birthdayName={birthdayName}
                 onBirthdayNameChange={handleBirthdayNameChange}
                 onBirthdayPhotoChange={handleBirthdayPhotoChange}
+                onBirthdayPhotosChange={handleBirthdayPhotosChange}
                 onSelect={(slug) => {
                   setDetails((prev) => ({
                     ...(prev ?? EMPTY_DETAILS),
